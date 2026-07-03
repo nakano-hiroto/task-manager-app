@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>タスク管理アプリ</title>
+<style>
+  body { font-family: sans-serif; max-width: 480px; margin: 40px auto; padding: 0 16px; }
+  h1 { font-size: 20px; }
+  form { display: flex; gap: 8px; margin-bottom: 16px; }
+  input { flex: 1; padding: 8px; font-size: 14px; }
+  button { padding: 8px 12px; font-size: 14px; cursor: pointer; }
+  ul { list-style: none; padding: 0; }
+  li { display: flex; align-items: center; gap: 8px; padding: 8px; border-bottom: 1px solid #ddd; }
+  li span { flex: 1; }
+  li span.done { text-decoration: line-through; color: #999; }
+  li button { border: none; border-radius: 4px; color: white; padding: 4px 8px; cursor: pointer; }
+  li button.edit { background: #58a; }
+  li button.delete { background: #e55; }
+</style>
+</head>
+<body>
+<h1>タスク管理アプリ</h1>
+<form id="task-form">
+  <input type="text" id="title-input" placeholder="タスクを入力" required>
+  <button type="submit">追加</button>
+</form>
+<ul id="task-list"></ul>
+
+<script>
+async function loadTasks() {
+  const res = await fetch('/tasks');
+  const tasks = await res.json();
+  const list = document.getElementById('task-list');
+  list.innerHTML = '';
+  for (const task of tasks) {
+    const li = document.createElement('li');
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = task.done;
+    checkbox.onchange = async () => {
+      await fetch(`/tasks/${task.id}?done=${checkbox.checked}`, { method: 'PUT' });
+      loadTasks();
+    };
+
+    const titleSpan = document.createElement('span');
+    titleSpan.textContent = task.title;
+    if (task.done) titleSpan.classList.add('done');
+
+    const editBtn = document.createElement('button');
+    editBtn.textContent = '編集';
+    editBtn.className = 'edit';
+    editBtn.onclick = async () => {
+      const newTitle = prompt('新しいタイトル', task.title);
+      if (!newTitle || !newTitle.trim()) return;
+      await fetch(`/tasks/${task.id}?title=${encodeURIComponent(newTitle.trim())}`, { method: 'PUT' });
+      loadTasks();
+    };
+
+    const delBtn = document.createElement('button');
+    delBtn.textContent = '削除';
+    delBtn.className = 'delete';
+    delBtn.onclick = async () => {
+      await fetch(`/tasks/${task.id}`, { method: 'DELETE' });
+      loadTasks();
+    };
+
+    li.appendChild(checkbox);
+    li.appendChild(titleSpan);
+    li.appendChild(editBtn);
+    li.appendChild(delBtn);
+    list.appendChild(li);
+  }
+}
+
+document.getElementById('task-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = document.getElementById('title-input');
+  const title = input.value.trim();
+  if (!title) return;
+  await fetch(`/tasks?title=${encodeURIComponent(title)}`, { method: 'POST' });
+  input.value = '';
+  loadTasks();
+});
+
+loadTasks();
+</script>
+</body>
+</html>
